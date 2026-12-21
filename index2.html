@@ -1,0 +1,2179 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบติดตามสถานะการศึกษาเด็กและเยาวชนกำแพงเพชร</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --navy: #0f172a;
+      --indigo: #4f46e5;
+      --indigo-soft: #eef2ff;
+      --gold: #f59e0b;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --green: #059669;
+      --red: #dc2626;
+      --amber: #d97706;
+      --blue: #2563eb;
+      --teal: #0d9488;
+      --violet: #7c3aed;
+    }
+    * { box-sizing: border-box; font-family: "Sarabun", system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    .hidden { display: none !important; }
+
+    /* หน้าล็อกอิน */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at top left, #3730a3, #0f172a 72%);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 430px;
+      background: var(--card);
+      border-radius: 24px;
+      padding: 30px;
+      border-top: 6px solid var(--gold);
+      box-shadow: 0 25px 60px rgba(2, 6, 23, 0.45);
+    }
+    .tag {
+      display: inline-block;
+      background: var(--indigo-soft);
+      color: var(--indigo);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .demo-box {
+      margin-top: 16px;
+      padding: 12px 14px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    /* แถบด้านบน */
+    .topbar {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+    }
+    .nav-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .nav-btn {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #e2e8f0;
+      padding: 8px 13px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .nav-btn:hover { background: #e2e8f0; transform: translateY(-1px); }
+    .nav-btn.active { background: var(--indigo); color: #fff; border-color: var(--indigo); }
+    .nav-btn.fwd-nav { background: #f0fdfa; color: #0f766e; border-color: #99f6e4; }
+    .nav-btn.fwd-nav.active { background: var(--teal); color: #fff; border-color: var(--teal); }
+    .nav-btn.roster-btn { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+    .nav-btn.roster-btn.active { background: var(--green); color: #fff; border-color: var(--green); }
+
+    /* โครงสร้างหลัก + แถบด้านซ้าย */
+    .layout { display: flex; min-height: calc(100vh - 61px); }
+    .sidebar {
+      width: 305px;
+      background: #ffffff;
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    @media (max-width: 960px) {
+      .layout { flex-direction: column; }
+      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+    .side-btn {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 6px;
+      transition: all 0.15s ease;
+    }
+    .side-btn:hover { border-color: #cbd5e1; background: #f1f5f9; }
+    .side-btn.active { background: var(--indigo-soft); border-color: var(--indigo); color: var(--indigo); }
+    .side-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+    }
+    .side-heading { font-size: 12px; font-weight: 800; color: #475569; margin-bottom: 8px; }
+    .side-row { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; border-bottom: 1px dashed #e2e8f0; }
+    .side-row:last-child { border-bottom: none; }
+
+    .workspace { flex: 1; padding: 22px; overflow-x: hidden; }
+
+    .banner {
+      border-radius: 22px;
+      padding: 18px 22px;
+      margin-bottom: 18px;
+      color: #fff;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.1);
+    }
+    .b-p1 { background: linear-gradient(135deg, #0f172a 0%, #4f46e5 100%); }
+    .b-fwd { background: linear-gradient(135deg, #115e59 0%, #0284c7 100%); }
+    .b-p2 { background: linear-gradient(135deg, #4338ca 0%, #7c3aed 100%); }
+    .b-p3 { background: linear-gradient(135deg, #0f766e 0%, #1d4ed8 100%); }
+    .b-roster { background: linear-gradient(135deg, #065f46 0%, #0d9488 100%); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+    }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
+
+    .kpi-card {
+      border-radius: 18px;
+      padding: 16px 18px;
+      border: 1px solid #e2e8f0;
+      background: #fff;
+      transition: transform 0.15s ease;
+    }
+    .kpi-card:hover { transform: translateY(-2px); }
+    .k-indigo { background: #eef2ff; border-color: #c7d2fe; }
+    .k-amber { background: #fffbeb; border-color: #fde68a; }
+    .k-sky { background: #f0f9ff; border-color: #bae6fd; }
+    .k-teal { background: #f0fdfa; border-color: #99f6e4; }
+    .k-green { background: #ecfdf5; border-color: #a7f3d0; }
+    .k-blue { background: #eff6ff; border-color: #bfdbfe; }
+
+    .kpi-num { font-size: 30px; font-weight: 800; margin: 6px 0 4px; line-height: 1.1; }
+    .green { color: var(--green); }
+    .red { color: var(--red); }
+    .amber { color: var(--amber); }
+    .blue { color: var(--blue); }
+    .indigo { color: var(--indigo); }
+    .teal { color: var(--teal); }
+    .violet { color: var(--violet); }
+    .sub { color: var(--muted); font-size: 13px; }
+
+    .bar-item { margin: 10px 0; }
+    .bar-meta { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+    .bar-bg { width: 100%; height: 9px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .bar-fg { height: 100%; background: linear-gradient(90deg, #4f46e5, #0d9488); border-radius: 999px; transition: width 0.25s ease; }
+
+    .filter-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .f-tab {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .f-tab.active { background: var(--indigo); color: #fff; border-color: var(--indigo); }
+
+    .batch-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      margin-bottom: 12px;
+    }
+
+    .summary-child-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .summary-child-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 14px;
+      background: #f8fafc;
+    }
+
+    .edu-group-head td { font-weight: 800; font-size: 14px; }
+    .grp-current td { background: #dcfce7; color: #14532d; }
+    .grp-grad td { background: #fef3c7; color: #78350f; }
+    .grp-drop td { background: #f3e8ff; color: #581c87; }
+    .edu-sub-lbl { padding-left: 22px !important; }
+
+    .check-roster-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .roster-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      background: #f8fafc;
+      cursor: pointer;
+    }
+    .roster-item.checked { background: #eef2ff; border-color: var(--indigo); }
+    .roster-item input[type="checkbox"] { width: auto; margin: 0; }
+
+    .phase-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+    .phase-box { border-radius: 18px; padding: 18px; border: 1px solid #cbd5e1; background: #ffffff; }
+    .phase-before { border-top: 5px solid var(--amber); background: linear-gradient(180deg, #fffbeb 0%, #ffffff 35%); }
+    .phase-after { border-top: 5px solid var(--green); background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 35%); }
+
+    .prep-strip {
+      margin-top: 12px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .edu-showcase {
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 55%, #ecfdf5 100%);
+      border: 1px solid #c7d2fe;
+      border-radius: 22px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .edu-pill-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.05);
+    }
+
+    label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; color: #334155; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      font-size: 14px;
+      margin-bottom: 12px;
+      background: #fff;
+    }
+    input[type="checkbox"] { width: auto; margin: 0; }
+    textarea { min-height: 66px; resize: vertical; }
+
+    .check-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      background: #f8fafc;
+      margin-bottom: 12px;
+    }
+    .check-lbl {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 15px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); opacity: 0.96; }
+    .btn-indigo { background: var(--indigo); color: #fff; }
+    .btn-navy { background: var(--navy); color: #fff; }
+    .btn-teal { background: var(--teal); color: #fff; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-gold { background: var(--gold); color: #0f172a; }
+    .btn-outline { background: #fff; border: 1px solid #cbd5e1; color: var(--text); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: #f8fafc; font-weight: 700; color: #334155; }
+
+    .pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #e2e8f0;
+      margin: 2px 2px 0 0;
+    }
+    .p-green { background: #dcfce7; color: #166534; }
+    .p-amber { background: #fef3c7; color: #92400e; }
+    .p-sky { background: #e0f2fe; color: #075985; }
+    .p-red { background: #fee2e2; color: #991b1b; }
+    .p-indigo { background: #e0e7ff; color: #3730a3; }
+    .p-teal { background: #ccfbf1; color: #115e59; }
+    .chart-holder { position: relative; height: 260px; width: 100%; }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 60;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 14px;
+      border-left: 4px solid var(--gold);
+      box-shadow: 0 14px 35px rgba(15, 23, 42, 0.28);
+      font-size: 13px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= หน้าล็อกอิน ================= -->
+  <section id="login-view" class="login-wrap">
+    <div class="login-card">
+      <div class="tag">ระบบติดตามสถานะการศึกษาเด็กและเยาวชน (12–17 ปี)</div>
+      <h2 style="margin:0 0 6px;">เข้าสู่ระบบเจ้าหน้าที่</h2>
+      <div class="sub" style="margin-bottom:16px;">ล็อกอินก่อนเข้าใช้งานระบบที่เชื่อมข้อมูลกันทุกหน้า</div>
+
+      <form id="login-form">
+        <label for="u-box">ชื่อผู้ใช้</label>
+        <input id="u-box" type="text" value="admin" required />
+
+        <label for="p-box">รหัสผ่าน</label>
+        <input id="p-box" type="password" value="1234" required />
+
+        <button type="submit" class="btn btn-indigo" style="width:100%;">เข้าสู่ระบบ</button>
+      </form>
+
+      <div class="demo-box">
+        <div>บัญชีทดสอบ: <strong>admin</strong> / รหัสผ่าน: <strong>1234</strong></div>
+        <button type="button" class="btn btn-outline" id="btn-autofill">เติมอัตโนมัติ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ระบบหลัก ================= -->
+  <div id="app-view" class="hidden">
+    <header class="topbar">
+      <div>
+        <strong style="font-size:16px; color:var(--navy);">ระบบติดตามสถานะการศึกษาเด็กและเยาวชน (12–17 ปี)</strong>
+        <span class="sub" style="margin-left:8px;">เจ้าหน้าที่: <strong id="user-name">admin</strong></span>
+      </div>
+      <div class="nav-group">
+        <button type="button" class="nav-btn active" data-page="page-1">1. ข้อมูลเด็ก</button>
+        <button type="button" class="nav-btn fwd-nav" data-page="page-forward">หน้าส่งต่อ & สรุปผล</button>
+        <button type="button" class="nav-btn" data-page="page-2">2. แดชบอร์ด & 6 เดือน</button>
+        <button type="button" class="nav-btn" data-page="page-3">3. เตรียมปล่อยตัว & ศึกษา</button>
+        <button type="button" class="nav-btn roster-btn" data-page="page-roster">ดูรายชื่อเด็ก (4 หมวด)</button>
+        <button type="button" class="nav-btn" id="btn-logout">ออกจากระบบ</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- แถบด้านซ้าย: สรุปผลและการติดตาม -->
+      <aside class="sidebar">
+        <div>
+          <div class="side-heading">สรุปผลและการติดตาม (แถบด้านซ้าย)</div>
+          <button type="button" class="side-btn active" data-page="page-1">1. ข้อมูลเด็ก</button>
+          <button type="button" class="side-btn" data-page="page-forward">หน้าส่งต่อ & สรุปผลเด็ก</button>
+          <button type="button" class="side-btn" data-page="page-2">2. แดชบอร์ด & ติดตาม 6 เดือน</button>
+          <button type="button" class="side-btn" data-page="page-3">3. เตรียมปล่อยตัว & ศาลนัด</button>
+          <button type="button" class="side-btn" data-page="page-roster">ดูรายชื่อเด็ก (4 หมวด)</button>
+        </div>
+
+        <div class="side-card">
+          <div class="side-heading">สรุปสถานะการดำเนินงาน</div>
+          <div class="side-row"><span>เด็กทั้งหมด</span><strong id="sb-total">0</strong></div>
+          <div class="side-row"><span>เตรียมปล่อยตัว</span><strong class="blue" id="sb-prep">0</strong></div>
+          <div class="side-row"><span>ส่งต่อศึกษาธิการแล้ว</span><strong class="indigo" id="sb-edu-sent">0</strong></div>
+          <div class="side-row"><span>ส่งต่อในพื้นที่แล้ว</span><strong class="teal" id="sb-local-sent">0</strong></div>
+          <div class="side-row"><span>ดำเนินการแล้ว</span><strong class="green" id="sb-done">0</strong></div>
+        </div>
+
+        <div class="side-card">
+          <div class="side-heading">สรุปเด็กแต่ละอำเภอ (ที่มีข้อมูล)</div>
+          <div id="sb-districts" class="sub">ยังไม่มีข้อมูล</div>
+        </div>
+
+        <div class="side-card">
+          <div class="side-heading">วันปล่อยตัว & วันที่ศาลนัด</div>
+          <div id="sb-due" class="sub">ยังไม่มีกำหนดนัด</div>
+        </div>
+      </aside>
+
+      <!-- พื้นที่หน้าหลัก -->
+      <main class="workspace">
+
+        <!-- ================= หน้าที่ 1: ข้อมูลเด็กและเยาวชน ================= -->
+        <section id="page-1">
+          <div class="banner b-p1">
+            <div>
+              <h2 style="margin:0 0 4px;">หน้าที่ 1: ข้อมูลเด็กและเยาวชน (12–17 ปี)</h2>
+              <div style="font-size:13px; opacity:0.92;">จังหวัด (คลิก "อื่นๆ" แล้วเขียนได้) • อำเภอ • ชื่อ • อายุ • ช่วงชั้นการศึกษา • ออกช่วงชั้นไหน • ด้านสติปัญญา • ความจำเป็นฯ • สถานศึกษา • เจ้าของสำนวน • นำเข้า Excel</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <label for="excel-file" class="btn btn-green" style="margin:0; cursor:pointer;">นำเข้าจาก Excel (.xlsx/.csv)</label>
+              <input id="excel-file" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+              <button type="button" class="btn btn-outline" id="btn-sample">โหลดข้อมูลตัวอย่าง</button>
+              <button type="button" class="btn btn-outline" id="btn-clear">ล้างข้อมูล</button>
+              <button type="button" class="btn btn-gold" id="btn-csv">ส่งออก CSV</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin:0 0 12px;">บันทึกข้อมูลเด็ก</h3>
+            <form id="p1-form">
+              <div class="grid-3">
+                <div>
+                  <label for="f-name">ชื่อ</label>
+                  <input id="f-name" type="text" placeholder="ระบุชื่อ-นามสกุล" required />
+                </div>
+                <div>
+                  <label for="f-age">อายุ (12–17 ปี)</label>
+                  <input id="f-age" type="number" min="12" max="17" value="14" required />
+                </div>
+                <div>
+                  <label for="f-grade">ช่วงชั้นการศึกษา (12–17 ปี)</label>
+                  <select id="f-grade" required>
+                    <option value="ม.1">ม.1</option>
+                    <option value="ม.2">ม.2</option>
+                    <option value="ม.3">ม.3</option>
+                    <option value="ม.4">ม.4</option>
+                    <option value="ม.5">ม.5</option>
+                    <option value="ม.6">ม.6</option>
+                    <option value="ปวช.1">ปวช.1</option>
+                    <option value="ปวช.2">ปวช.2</option>
+                    <option value="ปวช.3">ปวช.3</option>
+                    <option value="สกร.">สกร.</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid-3">
+                <div>
+                  <label for="f-province">จังหวัด</label>
+                  <select id="f-province" required>
+                    <option value="กำแพงเพชร">กำแพงเพชร</option>
+                    <option value="อื่นๆ">อื่นๆ</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="f-district">อำเภอ</label>
+                  <select id="f-district" required>
+                    <option value="เมืองกำแพงเพชร">เมืองกำแพงเพชร</option>
+                    <option value="คลองลาน">คลองลาน</option>
+                    <option value="ขาณุวรลักษบุรี">ขาณุวรลักษบุรี</option>
+                    <option value="คลองขลุง">คลองขลุง</option>
+                    <option value="พรานกระต่าย">พรานกระต่าย</option>
+                    <option value="ลานกระบือ">ลานกระบือ</option>
+                    <option value="ไทรงาม">ไทรงาม</option>
+                    <option value="ทรายทองวัฒนา">ทรายทองวัฒนา</option>
+                    <option value="ปางศิลาทอง">ปางศิลาทอง</option>
+                    <option value="บึงสามัคคี">บึงสามัคคี</option>
+                    <option value="โกสัมพีนคร">โกสัมพีนคร</option>
+                    <option value="อำเภออื่นๆ">อำเภออื่นๆ</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="f-out-stage">ออกช่วงชั้นไหน</label>
+                  <select id="f-out-stage">
+                    <option value="ไม่ได้ออก / กำลังศึกษา">ไม่ได้ออก / กำลังศึกษา</option>
+                    <option value="ออกช่วงชั้น ม.1">ออกช่วงชั้น ม.1</option>
+                    <option value="ออกช่วงชั้น ม.2">ออกช่วงชั้น ม.2</option>
+                    <option value="ออกช่วงชั้น ม.3">ออกช่วงชั้น ม.3</option>
+                    <option value="ออกช่วงชั้น ม.4">ออกช่วงชั้น ม.4</option>
+                    <option value="ออกช่วงชั้น ม.5">ออกช่วงชั้น ม.5</option>
+                    <option value="ออกช่วงชั้น ม.6">ออกช่วงชั้น ม.6</option>
+                    <option value="ออกช่วงชั้น ปวช.">ออกช่วงชั้น ปวช.</option>
+                    <option value="ออกช่วงชั้น สกร.">ออกช่วงชั้น สกร.</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="other-province-wrap" class="hidden">
+                <label for="f-province-other">พิมพ์ชื่อจังหวัด (กรณีเลือกอื่นๆ)</label>
+                <input id="f-province-other" type="text" placeholder="พิมพ์ชื่อจังหวัดที่ต้องการ..." />
+              </div>
+
+              <div class="grid-2">
+                <div>
+                  <label for="f-iq">ด้านสติปัญญา</label>
+                  <select id="f-iq" required>
+                    <option value="อยู่ในเกณฑ์">อยู่ในเกณฑ์</option>
+                    <option value="ต่ำกว่าเกณฑ์">ต่ำกว่าเกณฑ์</option>
+                    <option value="บกพร่อง">บกพร่อง</option>
+                  </select>
+                </div>
+                <div>
+                  <label>ความจำเป็นที่ต้องได้รับความช่วยเหลือ</label>
+                  <div class="check-panel">
+                    <label class="check-lbl"><input type="checkbox" class="f-need" value="1. วุฒิบัตรหาร" /><span>1. วุฒิบัตรหาร</span></label>
+                    <label class="check-lbl"><input type="checkbox" class="f-need" value="2. ช่วยติดต่อสถานศึกษา" /><span>2. ช่วยติดต่อสถานศึกษา</span></label>
+                    <label class="check-lbl"><input type="checkbox" class="f-need" value="3. ทุนการศึกษา" /><span>3. ทุนการศึกษา</span></label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div>
+                  <label for="f-school">สถานศึกษา</label>
+                  <input id="f-school" type="text" placeholder="ระบุสถานศึกษา" required />
+                </div>
+                <div>
+                  <label for="f-owner">เจ้าของสำนวน</label>
+                  <input id="f-owner" type="text" placeholder="ระบุเจ้าของสำนวน" required />
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-indigo" style="width:100%;">+ บันทึกข้อมูลเด็ก</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+              <h3 style="margin:0;">รายชื่อเด็กและเยาวชน (<span id="p1-count">0</span> ราย)</h3>
+              <input id="p1-search" type="text" placeholder="ค้นหาชื่อ / จังหวัด / อำเภอ / ชั้น / ออกช่วงชั้น / สถานศึกษา / เจ้าของสำนวน..." style="max-width:360px; margin:0;" />
+            </div>
+
+            <div class="batch-bar">
+              <div>ติ๊กหน้าชื่อเด็กแล้ว <strong id="p1-chk-count">0</strong> คน</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-teal" id="p1-batch-fwd">ไปหน้าส่งต่อรายที่ติ๊ก</button>
+                <button type="button" class="btn btn-indigo" id="p1-batch-p3">ไปหน้า 3 รายที่ติ๊ก</button>
+                <button type="button" class="btn btn-outline" id="p1-clear-chk">ล้างติ๊ก</button>
+              </div>
+            </div>
+
+            <div style="overflow-x:auto;">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:42px;"><input type="checkbox" id="p1-chk-all" title="ติ๊กทั้งหมด" /></th>
+                    <th>ชื่อ</th>
+                    <th>อายุ</th>
+                    <th>จังหวัด / อำเภอ</th>
+                    <th>ช่วงชั้น (12–17 ปี)</th>
+                    <th>ออกช่วงชั้นไหน</th>
+                    <th>ด้านสติปัญญา</th>
+                    <th>ความจำเป็นฯ</th>
+                    <th>สถานศึกษา</th>
+                    <th>เจ้าของสำนวน</th>
+                    <th>การส่งต่อ</th>
+                    <th>จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="p1-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= หน้าส่งต่อแยกเฉพาะ (ส่งต่อศึกษาธิการแล้ว / ส่งต่อในพื้นที่แล้ว / ดำเนินการแล้ว + สรุปผลเด็ก + ติ๊กหน้าเด็ก) ================= -->
+        <section id="page-forward" class="hidden">
+          <div class="banner b-fwd">
+            <div>
+              <h2 style="margin:0 0 4px;">หน้าส่งต่อข้อมูล & สรุปผลเด็ก</h2>
+              <div style="font-size:13px; opacity:0.92;">แยก 3 หมวด: ส่งต่อศึกษาธิการแล้ว • ส่งต่อในพื้นที่แล้ว • ดำเนินการแล้ว • ติ๊กหน้าเด็กเลือกได้ • ดูสรุปผลเด็กรายบุคคล</div>
+            </div>
+            <button type="button" class="btn btn-gold" data-page="page-1">+ เพิ่มข้อมูลเด็กใหม่</button>
+          </div>
+
+          <div class="grid-4" style="margin-bottom:16px;">
+            <div class="kpi-card k-indigo">
+              <div class="sub" style="font-weight:700; color:#3730a3;">ส่งต่อศึกษาธิการแล้ว</div>
+              <div class="kpi-num indigo" id="fw-k-edu">0</div>
+              <div class="sub">คน</div>
+            </div>
+            <div class="kpi-card k-teal">
+              <div class="sub" style="font-weight:700; color:#115e59;">ส่งต่อในพื้นที่แล้ว</div>
+              <div class="kpi-num teal" id="fw-k-local">0</div>
+              <div class="sub">คน</div>
+            </div>
+            <div class="kpi-card k-green">
+              <div class="sub" style="font-weight:700; color:#065f46;">ดำเนินการแล้ว</div>
+              <div class="kpi-num green" id="fw-k-done">0</div>
+              <div class="sub">คน</div>
+            </div>
+            <div class="kpi-card k-sky">
+              <div class="sub" style="font-weight:700; color:#075985;">ติ๊กเลือกไว้</div>
+              <div class="kpi-num blue" id="fw-k-chk">0</div>
+              <div class="sub">คน</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <!-- ฟอร์มบันทึกการส่งต่อ -->
+            <div class="card">
+              <h3 style="margin:0 0 6px;">ฟอร์มส่งต่อข้อมูลเด็ก</h3>
+              <div class="sub" style="margin-bottom:12px;">เลือกเด็ก 1 คน หรือติ๊กหลายคนที่ตารางด้านล่าง แล้วบันทึกสถานะส่งต่อ</div>
+              <form id="fw-page-form">
+                <label for="fw-child">เลือกรายชื่อเด็ก</label>
+                <select id="fw-child" required></select>
+
+                <label for="fw-category">หมวดสถานะการส่งต่อ</label>
+                <select id="fw-category" required>
+                  <option value="ส่งต่อศึกษาธิการแล้ว">ส่งต่อศึกษาธิการแล้ว</option>
+                  <option value="ส่งต่อในพื้นที่แล้ว">ส่งต่อในพื้นที่แล้ว</option>
+                  <option value="ดำเนินการแล้ว">ดำเนินการแล้ว</option>
+                </select>
+
+                <label for="fw-agency">หน่วยงานปลายทาง</label>
+                <select id="fw-agency" required>
+                  <option value="กระทรวงศึกษาธิการ / สกร.">กระทรวงศึกษาธิการ / สกร.</option>
+                  <option value="สถานพินิจกำแพงเพชร">สถานพินิจกำแพงเพชร</option>
+                  <option value="สถานพินิจนครสวรรค์">สถานพินิจนครสวรรค์</option>
+                  <option value="ศูนย์ฝึกนครสวรรค์">ศูนย์ฝึกนครสวรรค์</option>
+                  <option value="หน่วยงานในพื้นที่">หน่วยงานในพื้นที่</option>
+                </select>
+
+                <label for="fw-note">รายละเอียด / หมายเหตุการส่งต่อ</label>
+                <textarea id="fw-note" placeholder="ระบุรายละเอียดการประสานหรือส่งต่อข้อมูล"></textarea>
+
+                <button type="submit" class="btn btn-teal" style="width:100%;">บันทึกการส่งต่อ (รายที่เลือกหรือรายที่ติ๊ก)</button>
+              </form>
+            </div>
+
+            <!-- ดูสรุปผลเด็กแบบดูง่ายๆ -->
+            <div class="card">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <h3 style="margin:0;">ดูสรุปผลเด็กแบบดูง่ายๆ</h3>
+                <span class="pill p-indigo">อัปเดตสดทุกหน้า</span>
+              </div>
+              <div class="sub" style="margin-bottom:8px;">ดูสรุปภาพรวมรายบุคคล (ถ้าติ๊กหน้าเด็กไว้ จะขึ้นรายที่ติ๊กก่อน)</div>
+              <div id="fw-child-summary" class="summary-child-grid"></div>
+            </div>
+          </div>
+
+          <!-- ตารางรายชื่อเด็กบนหน้าส่งต่อ แบบมีที่ติ๊กหน้าเด็ก + แยกหมวด -->
+          <div class="card">
+            <div class="filter-tabs" id="fw-tabs">
+              <button type="button" class="f-tab active" data-fwcat="all">ทั้งหมด (<span id="fw-tab-all">0</span>)</button>
+              <button type="button" class="f-tab" data-fwcat="edu">ส่งต่อศึกษาธิการแล้ว (<span id="fw-tab-edu">0</span>)</button>
+              <button type="button" class="f-tab" data-fwcat="local">ส่งต่อในพื้นที่แล้ว (<span id="fw-tab-local">0</span>)</button>
+              <button type="button" class="f-tab" data-fwcat="done">ดำเนินการแล้ว (<span id="fw-tab-done">0</span>)</button>
+            </div>
+
+            <div class="batch-bar">
+              <div>ติ๊กหน้าชื่อเด็กแล้ว <strong id="fw-chk-count">0</strong> คน</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-indigo" id="fw-batch-edu">ตั้งเป็น: ส่งต่อศึกษาธิการแล้ว</button>
+                <button type="button" class="btn btn-teal" id="fw-batch-local">ตั้งเป็น: ส่งต่อในพื้นที่แล้ว</button>
+                <button type="button" class="btn btn-green" id="fw-batch-done">ตั้งเป็น: ดำเนินการแล้ว</button>
+                <button type="button" class="btn btn-outline" id="fw-clear-chk">ล้างติ๊ก</button>
+              </div>
+            </div>
+
+            <div style="overflow-x:auto;">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:42px;"><input type="checkbox" id="fw-chk-all" title="ติ๊กทั้งหมด" /></th>
+                    <th>ชื่อเด็ก</th>
+                    <th>อำเภอ / ช่วงชั้น</th>
+                    <th>หน่วยงานปลายทาง</th>
+                    <th>สถานะส่งต่อ</th>
+                    <th>สรุปผลเด็ก</th>
+                    <th>จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="fw-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= หน้าที่ 2: แดชบอร์ดสรุปผล ================= -->
+        <section id="page-2" class="hidden">
+          <div class="banner b-p2">
+            <div>
+              <h2 style="margin:0 0 4px;">หน้าที่ 2: แดชบอร์ดสรุปผลและติดตาม 6 เดือน</h2>
+              <div style="font-size:13px; opacity:0.92;">กราฟแต่ละอำเภอ • เตรียมปล่อยตัว • รายชื่อเด็กติ๊กเลือกได้ • ตารางจำแนกตามระดับการศึกษา • ติดตาม 6 เดือน</div>
+            </div>
+            <button type="button" class="btn btn-gold" id="to-p3-btn">ไปหน้า 3: เตรียมปล่อยตัว & ติดตามการศึกษา</button>
+          </div>
+
+          <div class="grid-4" style="margin-bottom:16px;">
+            <div class="kpi-card k-indigo">
+              <div class="sub" style="font-weight:700; color:#3730a3;">จำนวนเด็กทั้งหมด</div>
+              <div class="kpi-num indigo" id="d2-total">0</div>
+              <div class="sub">ช่วงอายุ 12–17 ปี</div>
+            </div>
+            <div class="kpi-card k-sky">
+              <div class="sub" style="font-weight:700; color:#075985;">เตรียมปล่อยตัว</div>
+              <div class="kpi-num blue" id="d2-prep">0</div>
+              <div class="sub">คน</div>
+            </div>
+            <div class="kpi-card k-amber">
+              <div class="sub" style="font-weight:700; color:#92400e;">ระหว่างดำเนินการ</div>
+              <div class="kpi-num amber" id="d2-prog">0</div>
+              <div class="sub">คน</div>
+            </div>
+            <div class="kpi-card k-green">
+              <div class="sub" style="font-weight:700; color:#065f46;">ดำเนินการแล้ว</div>
+              <div class="kpi-num green" id="d2-done">0</div>
+              <div class="sub">คน</div>
+            </div>
+          </div>
+
+          <!-- รายชื่อเด็กในหน้าแดชบอร์ด แบบติ๊กเลือกได้ -->
+          <div class="card">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+              <div>
+                <h3 style="margin:0;">รายชื่อเด็กในแดชบอร์ด (ติ๊กเลือกง่ายๆ)</h3>
+                <div class="sub">ติ๊กเลือกแล้ว <strong id="d2-checked-count">0</strong> คน • สติปัญญาอยู่ในเกณฑ์ <strong id="d2-iq-ok">0</strong> • ต่ำกว่าเกณฑ์ <strong id="d2-iq-low">0</strong> • บกพร่อง <strong id="d2-iq-bad">0</strong></div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline" id="btn-check-all">ติ๊กทั้งหมด</button>
+                <button type="button" class="btn btn-outline" id="btn-uncheck-all">ล้างติ๊ก</button>
+                <button type="button" class="btn btn-teal" id="btn-go-checked-fw">ไปหน้าส่งต่อรายที่ติ๊ก</button>
+                <button type="button" class="btn btn-indigo" id="btn-go-checked-p3">เปิดหน้า 3 รายที่ติ๊ก</button>
+              </div>
+            </div>
+            <div id="d2-check-list" class="check-roster-list"></div>
+          </div>
+
+          <!-- กราฟแต่ละอำเภอ + กราฟสถานะ -->
+          <div class="grid-2" style="margin-bottom:16px;">
+            <div class="card" style="margin:0;">
+              <h3 style="margin:0 0 10px;">กราฟสรุปจำนวนเด็กแต่ละอำเภอ (คน)</h3>
+              <div class="chart-holder"><canvas id="c2-district"></canvas></div>
+            </div>
+            <div class="card" style="margin:0;">
+              <h3 style="margin:0 0 10px;">กราฟสรุป: เตรียมปล่อยตัว • ระหว่างดำเนินการ • ดำเนินการแล้ว</h3>
+              <div class="chart-holder"><canvas id="c2-status"></canvas></div>
+            </div>
+          </div>
+
+          <!-- ตารางจำแนกตามระดับการศึกษา + กราฟความจำเป็น/สติปัญญา -->
+          <div class="grid-2" style="margin-bottom:16px;">
+            <div class="card" style="margin:0;">
+              <h3 style="margin:0 0 10px;">จำแนกตามระดับการศึกษา</h3>
+              <div style="overflow-x:auto;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>การศึกษา / ระดับชั้น</th>
+                      <th>จำนวน (คน)</th>
+                      <th>สัดส่วน</th>
+                    </tr>
+                  </thead>
+                  <tbody id="d2-edu-table"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card" style="margin:0;">
+              <h3 style="margin:0 0 10px;">กราฟสรุป: ความจำเป็น & ด้านสติปัญญา</h3>
+              <div class="chart-holder" style="margin-bottom:14px;"><canvas id="c2-detail"></canvas></div>
+              <div class="bar-item">
+                <div class="bar-meta"><span>1. วุฒิบัตรหาร</span><span id="d2-n1-txt">0 คน (0%)</span></div>
+                <div class="bar-bg"><div class="bar-fg" id="d2-n1-bar" style="width:0%;"></div></div>
+              </div>
+              <div class="bar-item">
+                <div class="bar-meta"><span>2. ช่วยติดต่อสถานศึกษา</span><span id="d2-n2-txt">0 คน (0%)</span></div>
+                <div class="bar-bg"><div class="bar-fg" id="d2-n2-bar" style="width:0%;"></div></div>
+              </div>
+              <div class="bar-item">
+                <div class="bar-meta"><span>3. ทุนการศึกษา</span><span id="d2-n3-txt">0 คน (0%)</span></div>
+                <div class="bar-bg"><div class="bar-fg" id="d2-n3-bar" style="width:0%;"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- การติดตาม 6 เดือน -->
+          <div class="card">
+            <h3 style="margin:0 0 6px;">การติดตาม 6 เดือน</h3>
+            <div class="sub" style="margin-bottom:12px;">บันทึกและติดตามผลต่อเนื่องรายเดือนตั้งแต่ เดือนที่ 1 – เดือนที่ 6</div>
+
+            <form id="m6-form" class="grid-3">
+              <div>
+                <label for="m6-child">เลือกรายชื่อเด็ก</label>
+                <select id="m6-child" required></select>
+              </div>
+              <div>
+                <label for="m6-month">เดือนที่ติดตาม (6 เดือน)</label>
+                <select id="m6-month">
+                  <option value="เดือนที่ 1">เดือนที่ 1</option>
+                  <option value="เดือนที่ 2">เดือนที่ 2</option>
+                  <option value="เดือนที่ 3">เดือนที่ 3</option>
+                  <option value="เดือนที่ 4">เดือนที่ 4</option>
+                  <option value="เดือนที่ 5">เดือนที่ 5</option>
+                  <option value="เดือนที่ 6">เดือนที่ 6</option>
+                </select>
+              </div>
+              <div>
+                <label for="m6-status">ผลการติดตามประจำเดือน</label>
+                <input id="m6-status" type="text" placeholder="เช่น ดำเนินการแล้ว / ระหว่างติดตาม / เข้าเรียนปกติ" required />
+              </div>
+              <div style="grid-column: 1 / -1;">
+                <button type="submit" class="btn btn-indigo">บันทึกผลติดตาม 6 เดือน</button>
+              </div>
+            </form>
+
+            <div style="overflow-x:auto; margin-top:12px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ชื่อ</th>
+                    <th>เดือนที่ 1</th>
+                    <th>เดือนที่ 2</th>
+                    <th>เดือนที่ 3</th>
+                    <th>เดือนที่ 4</th>
+                    <th>เดือนที่ 5</th>
+                    <th>เดือนที่ 6</th>
+                  </tr>
+                </thead>
+                <tbody id="m6-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= หน้าที่ 3: วันที่ก่อนปล่อยตัว / วันที่หลังปล่อยตัว / เตรียมปล่อยตัว / ความก้าวหน้าการศึกษา ================= -->
+        <section id="page-3" class="hidden">
+          <div class="banner b-p3">
+            <div>
+              <h2 style="margin:0 0 4px;">หน้าที่ 3: การเตรียมความพร้อมการปล่อยตัวและติดตามด้านการศึกษา</h2>
+              <div style="font-size:13px; opacity:0.92;">วันที่ก่อนปล่อยตัว • วันที่หลังปล่อยตัว • เตรียมปล่อยตัว • ศาลนัด • ความก้าวหน้าด้านการศึกษา • ส่งออกหน้า 3</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-gold" id="btn-export-p3-csv">ส่งออกหน้า 3 (CSV)</button>
+              <button type="button" class="btn btn-green" id="btn-export-p3-xlsx">ส่งออกหน้า 3 (Excel)</button>
+            </div>
+          </div>
+
+          <form id="p3-form">
+            <div class="card">
+              <div class="grid-3">
+                <div>
+                  <label for="p3-child">เลือกรายชื่อเด็ก</label>
+                  <select id="p3-child" required></select>
+                </div>
+                <div>
+                  <label for="p3-send-to">ส่งต่อไปให้ใคร</label>
+                  <select id="p3-send-to" required>
+                    <option value="สถานพินิจกำแพงเพชร">สถานพินิจกำแพงเพชร</option>
+                    <option value="สถานพินิจนครสวรรค์">สถานพินิจนครสวรรค์</option>
+                    <option value="ศูนย์ฝึกนครสวรรค์">ศูนย์ฝึกนครสวรรค์</option>
+                    <option value="กระทรวงศึกษาธิการ / สกร.">กระทรวงศึกษาธิการ / สกร.</option>
+                    <option value="หน่วยงานในพื้นที่">หน่วยงานในพื้นที่</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="p3-court-date">วันที่ศาลนัด / วันครบกำหนด</label>
+                  <input id="p3-court-date" type="date" />
+                </div>
+              </div>
+
+              <div class="grid-3">
+                <div>
+                  <label for="p3-before-date">วันที่ก่อนปล่อยตัว</label>
+                  <input id="p3-before-date" type="date" />
+                </div>
+                <div>
+                  <label for="p3-after-date">วันที่หลังปล่อยตัว</label>
+                  <input id="p3-after-date" type="date" />
+                </div>
+                <div>
+                  <label for="p3-prep-state">สถานะการปล่อยตัว / ดำเนินการ</label>
+                  <select id="p3-prep-state">
+                    <option value="เตรียมปล่อยตัว">เตรียมปล่อยตัว</option>
+                    <option value="ระหว่างดำเนินการ">ระหว่างดำเนินการ</option>
+                    <option value="ดำเนินการแล้ว">ดำเนินการแล้ว</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="prep-strip">
+                <div>
+                  <strong style="color:#075985;">โหมดเตรียมปล่อยตัว:</strong>
+                  <span id="p3-countdown-badge" class="pill p-sky" style="margin-left:6px; font-size:12px;">กรุณาเลือกวันที่ก่อน/หลังปล่อยตัว</span>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-outline" id="btn-set-today-after">ตั้งวันหลังปล่อยตัวเป็นวันนี้</button>
+                  <button type="button" class="btn btn-outline" id="btn-mark-prep">ตั้งสถานะ: เตรียมปล่อยตัว</button>
+                </div>
+              </div>
+
+              <div class="phase-grid" style="margin-top:14px;">
+                <div class="phase-box phase-before">
+                  <h3 style="margin:0 0 8px; color:#92400e;">ช่วงที่ 1: ก่อนปล่อยตัว</h3>
+                  <label for="p3-before-plan">การเตรียมปล่อยตัว / ประสานก่อนปล่อยตัว</label>
+                  <input id="p3-before-plan" type="text" placeholder="เช่น ประสานผู้ปกครอง ที่พัก เอกสาร ทักษะชีวิต" />
+
+                  <label for="p3-before-note">บันทึกนัดหมาย / ศาลนัดก่อนปล่อยตัว</label>
+                  <textarea id="p3-before-note" placeholder="ระบุรายละเอียดก่อนปล่อยตัว"></textarea>
+                </div>
+
+                <div class="phase-box phase-after">
+                  <h3 style="margin:0 0 8px; color:#065f46;">ช่วงที่ 2: หลังปล่อยตัว</h3>
+                  <label for="p3-after-plan">การติดตามและดูแลหลังปล่อยตัว</label>
+                  <input id="p3-after-plan" type="text" placeholder="เช่น กลับสู่ครอบครัว รายงานตัว เข้าเรียนต่อเนื่อง" />
+
+                  <label for="p3-after-note">บันทึกผลหลังปล่อยตัว</label>
+                  <textarea id="p3-after-note" placeholder="ระบุผลการติดตามหลังปล่อยตัว"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div class="edu-showcase">
+              <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;">
+                <div>
+                  <span class="tag" style="background:#ffffff; color:var(--indigo); margin-bottom:4px;">ส่วนที่ 2</span>
+                  <h3 style="margin:0; font-size:18px; color:var(--navy);">ความก้าวหน้าด้านการศึกษา</h3>
+                  <div class="sub">ระบุว่าเรียนช่วงไหน อยู่ชั้นอะไร และระดับความก้าวหน้าด้านการศึกษา</div>
+                </div>
+                <span class="pill p-indigo" style="font-size:12px; padding:6px 12px;">เชื่อมโยงหน้า 1 & หน้า 2 อัตโนมัติ</span>
+              </div>
+
+              <div class="grid-3">
+                <div class="edu-pill-card">
+                  <label for="p3-edu-when" style="color:var(--indigo);">เรียนช่วงไหน</label>
+                  <select id="p3-edu-when" style="margin-bottom:0;">
+                    <option value="อยู่ระหว่างศึกษา">อยู่ระหว่างศึกษา</option>
+                    <option value="จบการศึกษา">จบการศึกษา</option>
+                    <option value="ออกระหว่างศึกษา">ออกระหว่างศึกษา</option>
+                  </select>
+                </div>
+
+                <div class="edu-pill-card">
+                  <label for="p3-edu-grade" style="color:var(--teal);">อยู่ชั้นอะไร</label>
+                  <select id="p3-edu-grade" style="margin-bottom:0;">
+                    <option value="ม.1">ม.1</option>
+                    <option value="ม.2">ม.2</option>
+                    <option value="ม.3">ม.3</option>
+                    <option value="ม.4">ม.4</option>
+                    <option value="ม.5">ม.5</option>
+                    <option value="ม.6">ม.6</option>
+                    <option value="ปวช.1">ปวช.1</option>
+                    <option value="ปวช.2">ปวช.2</option>
+                    <option value="ปวช.3">ปวช.3</option>
+                    <option value="สกร.">สกร.</option>
+                  </select>
+                </div>
+
+                <div class="edu-pill-card">
+                  <label for="p3-edu-progress" style="color:var(--violet);">ความก้าวหน้าด้านการศึกษา</label>
+                  <select id="p3-edu-progress" style="margin-bottom:0;">
+                    <option value="ก้าวหน้าตามเกณฑ์ชั้นเรียน">ก้าวหน้าตามเกณฑ์ชั้นเรียน</option>
+                    <option value="อยู่ระหว่างประสานกลับเข้าเรียน">อยู่ระหว่างประสานกลับเข้าเรียน</option>
+                    <option value="ปรับแผนการเรียน / สกร. / อาชีวะ">ปรับแผนการเรียน / สกร. / อาชีวะ</option>
+                    <option value="ต้องติดตามใกล้ชิด">ต้องติดตามใกล้ชิด</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style="margin-top:12px;">
+                <label for="p3-edu-remark">รายละเอียดความก้าวหน้าด้านการศึกษา</label>
+                <input id="p3-edu-remark" type="text" placeholder="เช่น ลงทะเบียนเรียนแล้ว / รอเทียบโอนวุฒิ / ได้รับทุนการศึกษา" style="margin-bottom:14px;" />
+              </div>
+
+              <button type="submit" class="btn btn-indigo">บันทึกข้อมูลหน้า 3 และเชื่อมทุกหน้า</button>
+            </div>
+          </form>
+
+          <div class="card">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+              <h3 style="margin:0;">ตารางหน้า 3: วันที่ก่อน/หลังปล่อยตัว • เตรียมปล่อยตัว • ความก้าวหน้าการศึกษา</h3>
+              <input id="p3-search" type="text" placeholder="ค้นหาชื่อ / อำเภอ / หน่วยงาน / สถานะเตรียมปล่อยตัว..." style="max-width:340px; margin:0;" />
+            </div>
+            <div style="overflow-x:auto;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ชื่อ (อายุ / จังหวัด-อำเภอ)</th>
+                    <th>ส่งต่อไปให้ใคร</th>
+                    <th>วันที่ก่อนปล่อย / หลังปล่อย / ศาลนัด</th>
+                    <th>ช่วงที่ 1: ก่อนปล่อยตัว</th>
+                    <th>ช่วงที่ 2: หลังปล่อยตัว & สถานะ</th>
+                    <th>ส่วนที่ 2: ความก้าวหน้าด้านการศึกษา</th>
+                    <th>ลูกเล่นด่วน</th>
+                  </tr>
+                </thead>
+                <tbody id="p3-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= มุมมองดูรายชื่อเด็ก (แยก 4 หมวด + คลิกเลือกได้) ================= -->
+        <section id="page-roster" class="hidden">
+          <div class="banner b-roster">
+            <div>
+              <h2 style="margin:0 0 4px;">ดูรายชื่อเด็กและเยาวชน (คลิกเลือกได้ทันที)</h2>
+              <div style="font-size:13px; opacity:0.92;">แยกตามหมวด: ชื่อเด็ก • ส่งต่อศึกษาธิการแล้ว • ส่งต่อในพื้นที่แล้ว • ดำเนินการแล้ว</div>
+            </div>
+            <button type="button" class="btn btn-gold" data-page="page-1">+ เพิ่มข้อมูลเด็กใหม่</button>
+          </div>
+
+          <div class="card">
+            <div class="filter-tabs" id="roster-tabs">
+              <button type="button" class="f-tab active" data-cat="all">ชื่อเด็ก (<span id="cnt-all">0</span>)</button>
+              <button type="button" class="f-tab" data-cat="edu">ส่งต่อศึกษาธิการแล้ว (<span id="cnt-edu">0</span>)</button>
+              <button type="button" class="f-tab" data-cat="local">ส่งต่อในพื้นที่แล้ว (<span id="cnt-local">0</span>)</button>
+              <button type="button" class="f-tab" data-cat="done">ดำเนินการแล้ว (<span id="cnt-done">0</span>)</button>
+            </div>
+
+            <div style="overflow-x:auto;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ชื่อเด็ก</th>
+                    <th>อายุ / จังหวัด-อำเภอ</th>
+                    <th>ช่วงชั้น / ออกช่วงชั้นไหน</th>
+                    <th>การส่งต่อ</th>
+                    <th>สถานะเตรียมปล่อยตัว / ดำเนินการ</th>
+                    <th>คลิกเลือกใช้งาน</th>
+                  </tr>
+                </thead>
+                <tbody id="roster-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const DB_KEY = "youth_tracker_kpp_v9_split_forward_summary_check";
+
+    const ALL_DISTRICTS = [
+      "เมืองกำแพงเพชร",
+      "คลองลาน",
+      "ขาณุวรลักษบุรี",
+      "คลองขลุง",
+      "พรานกระต่าย",
+      "ลานกระบือ",
+      "ไทรงาม",
+      "ทรายทองวัฒนา",
+      "ปางศิลาทอง",
+      "บึงสามัคคี",
+      "โกสัมพีนคร",
+      "อำเภออื่นๆ"
+    ];
+
+    const seedData = [
+      {
+        id: 1,
+        name: "ด.ช. ภานุวัฒน์ ใจดี",
+        age: 14,
+        province: "กำแพงเพชร",
+        district: "เมืองกำแพงเพชร",
+        grade: "ม.2",
+        outStage: "ไม่ได้ออก / กำลังศึกษา",
+        iq: "อยู่ในเกณฑ์",
+        needs: ["2. ช่วยติดต่อสถานศึกษา", "3. ทุนการศึกษา"],
+        school: "โรงเรียนเมืองกำแพงเพชร",
+        owner: "เจ้าหน้าที่ ก.",
+        fwdAgency: "กระทรวงศึกษาธิการ / สกร.",
+        fwdStatus: "ส่งต่อศึกษาธิการแล้ว",
+        fwdNote: "ประสานกลับเข้าเรียนชั้น ม.2",
+        courtDate: "2026-12-22",
+        beforeDate: "2026-12-16",
+        afterDate: "2026-12-23",
+        beforePlan: "เตรียมความพร้อมผู้ปกครอง ที่พัก และเอกสารก่อนปล่อยตัว",
+        beforeNote: "ศาลนัดตรวจความพร้อมก่อนปล่อยตัว",
+        afterPlan: "เข้าเรียนต่อเนื่องและติดตามรายเดือน",
+        afterNote: "ประสานครูที่ปรึกษาติดตามการเรียน",
+        prepState: "เตรียมปล่อยตัว",
+        eduWhen: "อยู่ระหว่างศึกษา",
+        eduGrade: "ม.2",
+        eduProgress: "ก้าวหน้าตามเกณฑ์ชั้นเรียน",
+        eduRemark: "เข้าเรียนตามเกณฑ์ชั้น ม.2",
+        m6: { "เดือนที่ 1": "ดำเนินการแล้ว", "เดือนที่ 2": "เตรียมปล่อยตัว", "เดือนที่ 3": "", "เดือนที่ 4": "", "เดือนที่ 5": "", "เดือนที่ 6": "" }
+      },
+      {
+        id: 2,
+        name: "ด.ญ. อารยา รักธรรม",
+        age: 16,
+        province: "กำแพงเพชร",
+        district: "คลองลาน",
+        grade: "ม.4",
+        outStage: "ไม่ได้ออก / กำลังศึกษา",
+        iq: "ต่ำกว่าเกณฑ์",
+        needs: ["1. วุฒิบัตรหาร", "3. ทุนการศึกษา"],
+        school: "โรงเรียนคลองลานวิทยา",
+        owner: "เจ้าหน้าที่ ข.",
+        fwdAgency: "หน่วยงานในพื้นที่",
+        fwdStatus: "ดำเนินการแล้ว",
+        fwdNote: "ประสานทุนการศึกษาและวุฒิบัตรหาร",
+        courtDate: "2027-01-08",
+        beforeDate: "2026-11-28",
+        afterDate: "2026-12-05",
+        beforePlan: "เตรียมความพร้อมครอบครัวครบถ้วน",
+        beforeNote: "เสร็จสิ้นขั้นตอนก่อนปล่อยตัว",
+        afterPlan: "อยู่กับครอบครัวและเรียนชั้น ม.4 ปกติ",
+        afterNote: "รายงานตัวและติดตามผลต่อเนื่อง",
+        prepState: "ดำเนินการแล้ว",
+        eduWhen: "อยู่ระหว่างศึกษา",
+        eduGrade: "ม.4",
+        eduProgress: "ก้าวหน้าตามเกณฑ์ชั้นเรียน",
+        eduRemark: "ได้รับทุนการศึกษาต่อเนื่อง",
+        m6: { "เดือนที่ 1": "ดำเนินการแล้ว", "เดือนที่ 2": "ดำเนินการแล้ว", "เดือนที่ 3": "", "เดือนที่ 4": "", "เดือนที่ 5": "", "เดือนที่ 6": "" }
+      },
+      {
+        id: 3,
+        name: "นาย ธนวัฒน์ สุขสันต์",
+        age: 17,
+        province: "อื่นๆ",
+        provinceOther: "นครสวรรค์",
+        district: "อำเภออื่นๆ",
+        grade: "ปวช.1",
+        outStage: "ออกช่วงชั้น ปวช.",
+        iq: "บกพร่อง",
+        needs: ["1. วุฒิบัตรหาร", "2. ช่วยติดต่อสถานศึกษา"],
+        school: "วิทยาลัยในพื้นที่",
+        owner: "เจ้าหน้าที่ ค.",
+        fwdAgency: "ศูนย์ฝึกนครสวรรค์",
+        fwdStatus: "ส่งต่อในพื้นที่แล้ว",
+        fwdNote: "ส่งต่อเพื่อติดตามการฝึกทักษะและศึกษาต่อ",
+        courtDate: "2026-12-18",
+        beforeDate: "2026-12-15",
+        afterDate: "2026-12-20",
+        beforePlan: "ประสานศูนย์ฝึกและผู้ปกครองเพื่อเตรียมปล่อยตัว",
+        beforeNote: "วันครบกำหนดส่งต่อข้อมูล",
+        afterPlan: "ติดตามการเทียบโอนและการฝึกอาชีพ",
+        afterNote: "นัดติดตามหลังปล่อยตัว",
+        prepState: "ระหว่างดำเนินการ",
+        eduWhen: "ออกระหว่างศึกษา",
+        eduGrade: "ปวช.1",
+        eduProgress: "ปรับแผนการเรียน / สกร. / อาชีวะ",
+        eduRemark: "วางแผนเรียนสายอาชีพต่อเนื่อง",
+        m6: { "เดือนที่ 1": "ระหว่างดำเนินการ", "เดือนที่ 2": "", "เดือนที่ 3": "", "เดือนที่ 4": "", "เดือนที่ 5": "", "เดือนที่ 6": "" }
+      }
+    ];
+
+    let records = JSON.parse(localStorage.getItem(DB_KEY) || "null") || structuredClone(seedData);
+    let checkedIds = new Set();
+    let activeRosterCat = "all";
+    let activeFwCat = "all";
+    let chartDistrict = null;
+    let chartStatus = null;
+    let chartDetail = null;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add("hidden"), 2600);
+    }
+
+    function formatProv(r) {
+      return r.province === "อื่นๆ" && r.provinceOther ? `${r.province} (${r.provinceOther})` : r.province;
+    }
+
+    function isEduSent(r) {
+      return r.fwdStatus === "ส่งต่อศึกษาธิการแล้ว" || (r.fwdAgency || "").includes("ศึกษาธิการ");
+    }
+    function isLocalSent(r) {
+      return r.fwdStatus === "ส่งต่อในพื้นที่แล้ว" || ["สถานพินิจกำแพงเพชร", "สถานพินิจนครสวรรค์", "ศูนย์ฝึกนครสวรรค์", "หน่วยงานในพื้นที่"].includes(r.fwdAgency);
+    }
+    function isPrepCase(r) {
+      return r.prepState === "เตรียมปล่อยตัว";
+    }
+    function isDoneCase(r) {
+      return r.prepState === "ดำเนินการแล้ว" || r.fwdStatus === "ดำเนินการแล้ว";
+    }
+
+    function syncAll() {
+      localStorage.setItem(DB_KEY, JSON.stringify(records));
+      const validIds = new Set(records.map(r => r.id));
+      checkedIds = new Set([...checkedIds].filter(id => validIds.has(id)));
+      renderSidebar();
+      renderPage1();
+      renderForwardPage();
+      renderPage2();
+      renderPage3();
+      renderRoster();
+    }
+
+    function switchPage(pageId) {
+      ["page-1", "page-forward", "page-2", "page-3", "page-roster"].forEach(id => {
+        document.getElementById(id).classList.toggle("hidden", id !== pageId);
+      });
+      document.querySelectorAll(".nav-btn[data-page]").forEach(b => b.classList.toggle("active", b.dataset.page === pageId));
+      document.querySelectorAll(".side-btn[data-page]").forEach(b => b.classList.toggle("active", b.dataset.page === pageId));
+      if (pageId === "page-2") renderPage2();
+      if (pageId === "page-forward") renderForwardPage();
+      if (pageId === "page-roster") renderRoster();
+      if (pageId === "page-3") updateCountdownBadge();
+    }
+
+    // ล็อกอิน
+    document.getElementById("btn-autofill").addEventListener("click", () => {
+      document.getElementById("u-box").value = "admin";
+      document.getElementById("p-box").value = "1234";
+    });
+
+    document.getElementById("login-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (document.getElementById("u-box").value.trim() === "admin" && document.getElementById("p-box").value.trim() === "1234") {
+        document.getElementById("user-name").textContent = "admin";
+        document.getElementById("login-view").classList.add("hidden");
+        document.getElementById("app-view").classList.remove("hidden");
+        syncAll();
+        showToast("เข้าสู่ระบบเรียบร้อยแล้ว");
+      } else {
+        alert("ใช้บัญชีทดสอบ admin / 1234");
+      }
+    });
+
+    document.getElementById("btn-logout").addEventListener("click", () => {
+      document.getElementById("app-view").classList.add("hidden");
+      document.getElementById("login-view").classList.remove("hidden");
+    });
+
+    document.querySelectorAll("[data-page]").forEach(btn => {
+      btn.addEventListener("click", () => switchPage(btn.dataset.page));
+    });
+    document.getElementById("to-p3-btn").addEventListener("click", () => switchPage("page-3"));
+
+    // จังหวัด -> อื่นๆ เขียนได้ทันที
+    const provSelect = document.getElementById("f-province");
+    const provOtherWrap = document.getElementById("other-province-wrap");
+    const provOtherInput = document.getElementById("f-province-other");
+
+    provSelect.addEventListener("change", (e) => {
+      const isOther = e.target.value === "อื่นๆ";
+      provOtherWrap.classList.toggle("hidden", !isOther);
+      provOtherInput.required = isOther;
+      if (isOther) provOtherInput.focus();
+      else provOtherInput.value = "";
+    });
+
+    // จัดการ Checkbox หน้าเด็ก
+    function toggleRowCheck(id, checked) {
+      if (checked) checkedIds.add(Number(id));
+      else checkedIds.delete(Number(id));
+      syncAll();
+    }
+
+    function setBatchChecks(ids, checked) {
+      ids.forEach(id => {
+        if (checked) checkedIds.add(Number(id));
+        else checkedIds.delete(Number(id));
+      });
+      syncAll();
+    }
+
+    // แถบด้านซ้าย
+    function renderSidebar() {
+      document.getElementById("sb-total").textContent = records.length;
+      document.getElementById("sb-prep").textContent = records.filter(isPrepCase).length;
+      document.getElementById("sb-edu-sent").textContent = records.filter(isEduSent).length;
+      document.getElementById("sb-local-sent").textContent = records.filter(isLocalSent).length;
+      document.getElementById("sb-done").textContent = records.filter(isDoneCase).length;
+
+      const dMap = {};
+      records.forEach(r => { dMap[r.district] = (dMap[r.district] || 0) + 1; });
+      const dList = Object.entries(dMap);
+      document.getElementById("sb-districts").innerHTML = dList.length
+        ? dList.map(([d, c]) => `<div class="side-row"><span>${d}</span><strong>${c} คน</strong></div>`).join("")
+        : "ยังไม่มีข้อมูล";
+
+      const dueItems = records
+        .filter(r => r.afterDate || r.beforeDate || r.courtDate)
+        .sort((a, b) => (a.afterDate || a.beforeDate || a.courtDate).localeCompare(b.afterDate || b.beforeDate || b.courtDate));
+      document.getElementById("sb-due").innerHTML = dueItems.length
+        ? dueItems.slice(0, 4).map(r => `
+            <div style="padding:5px 0; border-bottom:1px dashed #e2e8f0;">
+              <div><strong>${r.name}</strong> • <span class="blue">${r.prepState || "-"}</span></div>
+              <div>ก่อนปล่อย: ${r.beforeDate || "-"} • หลังปล่อย: ${r.afterDate || "-"}</div>
+              <div>ศาลนัด: ${r.courtDate || "-"}</div>
+            </div>
+          `).join("")
+        : "ยังไม่มีกำหนดนัด";
+    }
+
+    // หน้า 1: บันทึกและตารางรายชื่อเด็กที่มี Checkbox หน้าชื่อ
+    document.getElementById("p1-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const prov = provSelect.value;
+      const provOther = provOtherInput.value.trim();
+      const dist = document.getElementById("f-district").value;
+      const grd = document.getElementById("f-grade").value;
+      const outSt = document.getElementById("f-out-stage").value;
+      const needs = [...document.querySelectorAll(".f-need:checked")].map(c => c.value);
+
+      records.push({
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        name: document.getElementById("f-name").value.trim(),
+        age: Number(document.getElementById("f-age").value),
+        province: prov,
+        provinceOther: prov === "อื่นๆ" ? provOther : "",
+        district: dist,
+        grade: grd,
+        outStage: outSt,
+        iq: document.getElementById("f-iq").value,
+        needs,
+        school: document.getElementById("f-school").value.trim(),
+        owner: document.getElementById("f-owner").value.trim(),
+        fwdAgency: "สถานพินิจกำแพงเพชร",
+        fwdStatus: "ส่งต่อในพื้นที่แล้ว",
+        fwdNote: "",
+        courtDate: "",
+        beforeDate: "",
+        afterDate: "",
+        beforePlan: "",
+        beforeNote: "",
+        afterPlan: "",
+        afterNote: "",
+        prepState: "เตรียมปล่อยตัว",
+        eduWhen: outSt.startsWith("ออกช่วงชั้น") ? "ออกระหว่างศึกษา" : "อยู่ระหว่างศึกษา",
+        eduGrade: grd,
+        eduProgress: "อยู่ระหว่างประสานกลับเข้าเรียน",
+        eduRemark: "",
+        m6: { "เดือนที่ 1": "", "เดือนที่ 2": "", "เดือนที่ 3": "", "เดือนที่ 4": "", "เดือนที่ 5": "", "เดือนที่ 6": "" }
+      });
+
+      e.target.reset();
+      document.getElementById("f-age").value = 14;
+      provOtherWrap.classList.add("hidden");
+      provOtherInput.required = false;
+      syncAll();
+      showToast("บันทึกข้อมูลเด็กเรียบร้อยแล้ว");
+    });
+
+    document.getElementById("p1-batch-fwd").addEventListener("click", () => {
+      if (!checkedIds.size) return alert("กรุณาติ๊กหน้าชื่อเด็กอย่างน้อย 1 คน");
+      switchPage("page-forward");
+      const first = [...checkedIds][0];
+      document.getElementById("fw-child").value = String(first);
+      fillFwForm(first);
+    });
+
+    document.getElementById("p1-batch-p3").addEventListener("click", () => {
+      if (!checkedIds.size) return alert("กรุณาติ๊กหน้าชื่อเด็กอย่างน้อย 1 คน");
+      const first = [...checkedIds][0];
+      openInPage3(first);
+    });
+
+    document.getElementById("p1-clear-chk").addEventListener("click", () => {
+      checkedIds.clear();
+      syncAll();
+    });
+
+    document.getElementById("p1-search").addEventListener("input", renderPage1);
+
+    function renderPage1() {
+      document.getElementById("p1-chk-count").textContent = checkedIds.size;
+      const q = document.getElementById("p1-search").value.trim().toLowerCase();
+      const list = records.filter(r =>
+        !q ||
+        r.name.toLowerCase().includes(q) ||
+        formatProv(r).toLowerCase().includes(q) ||
+        r.district.toLowerCase().includes(q) ||
+        r.grade.toLowerCase().includes(q) ||
+        (r.outStage || "").toLowerCase().includes(q) ||
+        r.school.toLowerCase().includes(q) ||
+        r.owner.toLowerCase().includes(q) ||
+        (r.fwdStatus || "").toLowerCase().includes(q)
+      );
+
+      document.getElementById("p1-count").textContent = list.length;
+      const allChkBox = document.getElementById("p1-chk-all");
+      allChkBox.checked = list.length > 0 && list.every(r => checkedIds.has(r.id));
+      allChkBox.onchange = () => setBatchChecks(list.map(r => r.id), allChkBox.checked);
+
+      document.getElementById("p1-tbody").innerHTML = list.map(r => {
+        const isChk = checkedIds.has(r.id);
+        const iqCls = r.iq === "อยู่ในเกณฑ์" ? "p-green" : (r.iq === "ต่ำกว่าเกณฑ์" ? "p-amber" : "p-red");
+        const needHtml = (r.needs && r.needs.length)
+          ? r.needs.map(n => `<span class="pill p-indigo">${n}</span>`).join("<br>")
+          : '<span class="sub">-</span>';
+        return `
+          <tr>
+            <td><input type="checkbox" ${isChk ? "checked" : ""} onchange="toggleRowCheck(${r.id}, this.checked)" /></td>
+            <td><strong>${r.name}</strong></td>
+            <td>${r.age} ปี</td>
+            <td>${formatProv(r)}<br><span class="sub">อ.${r.district}</span></td>
+            <td>${r.grade}</td>
+            <td><span class="pill ${r.outStage && r.outStage.startsWith("ออกช่วงชั้น") ? "p-amber" : "p-green"}">${r.outStage || "-"}</span></td>
+            <td><span class="pill ${iqCls}">${r.iq}</span></td>
+            <td>${needHtml}</td>
+            <td>${r.school}</td>
+            <td>${r.owner}</td>
+            <td>
+              <span class="pill p-teal">${r.fwdStatus || "รอส่งต่อ"}</span><br>
+              <span class="sub">${r.fwdAgency || "-"}</span>
+            </td>
+            <td style="white-space:nowrap;">
+              <button class="btn btn-outline" style="padding:4px 8px;font-size:12px;" onclick="openForwardFor(${r.id})">หน้าส่งต่อ</button>
+              <button class="btn btn-outline" style="padding:4px 8px;font-size:12px;" onclick="openInPage3(${r.id})">หน้า 3</button>
+              <button class="btn btn-outline" style="padding:4px 8px;font-size:12px;color:#dc2626;" onclick="delRecord(${r.id})">ลบ</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // หน้าส่งต่อแยกเฉพาะ + 3 หมวด + สรุปผลเด็ก + ติ๊กหน้าเด็ก
+    document.querySelectorAll("#fw-tabs .f-tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll("#fw-tabs .f-tab").forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        activeFwCat = tab.dataset.fwcat;
+        renderForwardPage();
+      });
+    });
+
+    function fillFwForm(id) {
+      const r = records.find(x => x.id === Number(id));
+      if (!r) return;
+      document.getElementById("fw-category").value = isDoneCase(r)
+        ? "ดำเนินการแล้ว"
+        : (isEduSent(r) ? "ส่งต่อศึกษาธิการแล้ว" : "ส่งต่อในพื้นที่แล้ว");
+      document.getElementById("fw-agency").value = r.fwdAgency || "กระทรวงศึกษาธิการ / สกร.";
+      document.getElementById("fw-note").value = r.fwdNote || "";
+    }
+
+    document.getElementById("fw-child").addEventListener("change", (e) => fillFwForm(e.target.value));
+
+    function applyForwardStatusToIds(ids, cat, agency = null, note = null) {
+      ids.forEach(id => {
+        const r = records.find(x => x.id === Number(id));
+        if (!r) return;
+        r.fwdStatus = cat;
+        if (agency) r.fwdAgency = agency;
+        if (note !== null) r.fwdNote = note;
+        if (cat === "ส่งต่อศึกษาธิการแล้ว" && !agency) r.fwdAgency = "กระทรวงศึกษาธิการ / สกร.";
+        if (cat === "ดำเนินการแล้ว") r.prepState = "ดำเนินการแล้ว";
+      });
+      syncAll();
+      showToast(`อัปเดตสถานะ "${cat}" จำนวน ${ids.length} รายแล้ว`);
+    }
+
+    document.getElementById("fw-page-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const cat = document.getElementById("fw-category").value;
+      const agency = document.getElementById("fw-agency").value;
+      const note = document.getElementById("fw-note").value.trim();
+      const targetIds = checkedIds.size > 0 ? [...checkedIds] : [Number(document.getElementById("fw-child").value)];
+      applyForwardStatusToIds(targetIds, cat, agency, note);
+    });
+
+    document.getElementById("fw-batch-edu").addEventListener("click", () => {
+      if (!checkedIds.size) return alert("กรุณาติ๊กหน้าชื่อเด็กอย่างน้อย 1 คน");
+      applyForwardStatusToIds([...checkedIds], "ส่งต่อศึกษาธิการแล้ว", "กระทรวงศึกษาธิการ / สกร.");
+    });
+
+    document.getElementById("fw-batch-local").addEventListener("click", () => {
+      if (!checkedIds.size) return alert("กรุณาติ๊กหน้าชื่อเด็กอย่างน้อย 1 คน");
+      applyForwardStatusToIds([...checkedIds], "ส่งต่อในพื้นที่แล้ว");
+    });
+
+    document.getElementById("fw-batch-done").addEventListener("click", () => {
+      if (!checkedIds.size) return alert("กรุณาติ๊กหน้าชื่อเด็กอย่างน้อย 1 คน");
+      applyForwardStatusToIds([...checkedIds], "ดำเนินการแล้ว");
+    });
+
+    document.getElementById("fw-clear-chk").addEventListener("click", () => {
+      checkedIds.clear();
+      syncAll();
+    });
+
+    function openForwardFor(id) {
+      switchPage("page-forward");
+      document.getElementById("fw-child").value = String(id);
+      fillFwForm(id);
+    }
+
+    function renderForwardPage() {
+      const eduList = records.filter(isEduSent);
+      const localList = records.filter(r => !isDoneCase(r) && !isEduSent(r) && isLocalSent(r));
+      const doneList = records.filter(isDoneCase);
+
+      document.getElementById("fw-k-edu").textContent = eduList.length;
+      document.getElementById("fw-k-local").textContent = localList.length;
+      document.getElementById("fw-k-done").textContent = doneList.length;
+      document.getElementById("fw-k-chk").textContent = checkedIds.size;
+      document.getElementById("fw-chk-count").textContent = checkedIds.size;
+
+      document.getElementById("fw-tab-all").textContent = records.length;
+      document.getElementById("fw-tab-edu").textContent = eduList.length;
+      document.getElementById("fw-tab-local").textContent = localList.length;
+      document.getElementById("fw-tab-done").textContent = doneList.length;
+
+      const sel = document.getElementById("fw-child");
+      const prev = sel.value;
+      sel.innerHTML = records.map(r => `<option value="${r.id}">${r.name} (อ.${r.district} • ${r.fwdStatus || "-"})</option>`).join("");
+      if (records.length > 0) {
+        sel.value = prev && records.some(r => String(r.id) === String(prev)) ? prev : String(records[0].id);
+        fillFwForm(sel.value);
+      }
+
+      // สรุปผลเด็กแบบดูง่ายๆ
+      const summaryPool = checkedIds.size > 0
+        ? records.filter(r => checkedIds.has(r.id))
+        : records.slice(0, 6);
+
+      document.getElementById("fw-child-summary").innerHTML = summaryPool.length
+        ? summaryPool.map(r => {
+            const stCls = isDoneCase(r) ? "p-green" : (isPrepCase(r) ? "p-sky" : "p-amber");
+            return `
+              <div class="summary-child-card">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
+                  <strong>${r.name}</strong>
+                  <span class="pill ${stCls}">${r.prepState || "เตรียมปล่อยตัว"}</span>
+                </div>
+                <div class="sub" style="margin:4px 0;">อายุ ${r.age} ปี • อ.${r.district} • ชั้น ${r.grade}</div>
+                <div><span class="pill p-teal">${r.fwdStatus || "-"}</span> <span class="sub">${r.fwdAgency || ""}</span></div>
+                <div class="sub" style="margin-top:6px;">การศึกษา: <strong>${r.eduWhen || "-"}</strong> (${r.eduProgress || "-"})</div>
+              </div>
+            `;
+          }).join("")
+        : '<div class="sub">ยังไม่มีข้อมูลสรุปผลเด็ก</div>';
+
+      let showList = records;
+      if (activeFwCat === "edu") showList = eduList;
+      if (activeFwCat === "local") showList = localList;
+      if (activeFwCat === "done") showList = doneList;
+
+      const allBox = document.getElementById("fw-chk-all");
+      allBox.checked = showList.length > 0 && showList.every(r => checkedIds.has(r.id));
+      allBox.onchange = () => setBatchChecks(showList.map(r => r.id), allBox.checked);
+
+      document.getElementById("fw-tbody").innerHTML = showList.length
+        ? showList.map(r => {
+            const isChk = checkedIds.has(r.id);
+            const stPill = isDoneCase(r) ? "p-green" : (isEduSent(r) ? "p-indigo" : "p-teal");
+            return `
+              <tr>
+                <td><input type="checkbox" ${isChk ? "checked" : ""} onchange="toggleRowCheck(${r.id}, this.checked)" /></td>
+                <td><strong>${r.name}</strong><br><span class="sub">อายุ ${r.age} ปี</span></td>
+                <td>อ.${r.district}<br><span class="sub">ชั้น ${r.grade} • ${r.outStage || "-"}</span></td>
+                <td>${r.fwdAgency || "-"}<br><span class="sub">${r.fwdNote || ""}</span></td>
+                <td><span class="pill ${stPill}">${r.fwdStatus || "รอส่งต่อ"}</span></td>
+                <td>
+                  <span class="pill ${isDoneCase(r) ? "p-green" : (isPrepCase(r) ? "p-sky" : "p-amber")}">${r.prepState || "เตรียมปล่อยตัว"}</span><br>
+                  <span class="sub">${r.eduWhen || "-"} • ${r.eduProgress || "-"}</span>
+                </td>
+                <td style="white-space:nowrap;">
+                  <button class="btn btn-outline" style="padding:4px 8px;font-size:12px;" onclick="selectChildInFw(${r.id})">เลือกแก้</button>
+                  <button class="btn btn-outline" style="padding:4px 8px;font-size:12px;" onclick="openInPage3(${r.id})">หน้า 3</button>
+                </td>
+              </tr>
+            `;
+          }).join("")
+        : '<tr><td colspan="7" class="sub">ไม่มีรายชื่อในหมวดนี้</td></tr>';
+    }
+
+    function selectChildInFw(id) {
+      document.getElementById("fw-child").value = String(id);
+      fillFwForm(id);
+      document.getElementById("fw-category").focus();
+    }
+
+    function delRecord(id) {
+      records = records.filter(x => x.id !== id);
+      syncAll();
+      showToast("ลบข้อมูลรายการเรียบร้อยแล้ว");
+    }
+
+    function openInPage3(id) {
+      switchPage("page-3");
+      document.getElementById("p3-child").value = String(id);
+      fillPage3(id);
+    }
+
+    // ติ๊กรายชื่อเด็กในหน้าแดชบอร์ด
+    document.getElementById("btn-check-all").addEventListener("click", () => {
+      checkedIds = new Set(records.map(r => r.id));
+      syncAll();
+    });
+
+    document.getElementById("btn-uncheck-all").addEventListener("click", () => {
+      checkedIds.clear();
+      syncAll();
+    });
+
+    document.getElementById("btn-go-checked-fw").addEventListener("click", () => {
+      const first = [...checkedIds][0];
+      if (!first) return alert("กรุณาติ๊กหน้าชื่อเด็กอย่างน้อย 1 คน");
+      openForwardFor(first);
+    });
+
+    document.getElementById("btn-go-checked-p3").addEventListener("click", () => {
+      const first = [...checkedIds][0];
+      if (!first) return alert("กรุณาติ๊กหน้าชื่อเด็กอย่างน้อย 1 คน");
+      openInPage3(first);
+    });
+
+    function renderDashboardChecklist() {
+      document.getElementById("d2-checked-count").textContent = checkedIds.size;
+      document.getElementById("d2-check-list").innerHTML = records.length
+        ? records.map(r => {
+            const isChk = checkedIds.has(r.id);
+            const pillCls = isDoneCase(r) ? "p-green" : (isPrepCase(r) ? "p-sky" : "p-amber");
+            return `
+              <label class="roster-item ${isChk ? "checked" : ""}" style="margin:0;">
+                <span style="display:flex;align-items:center;gap:8px;">
+                  <input type="checkbox" ${isChk ? "checked" : ""} onchange="toggleRowCheck(${r.id}, this.checked)" />
+                  <span><strong>${r.name}</strong> <span class="sub">(${r.district} • ${r.eduWhen || "อยู่ระหว่างศึกษา"} ${r.eduGrade || r.grade})</span></span>
+                </span>
+                <span class="pill ${pillCls}">${r.prepState || "เตรียมปล่อยตัว"}</span>
+              </label>
+            `;
+          }).join("")
+        : '<div class="sub">ยังไม่มีรายชื่อเด็กในระบบ</div>';
+    }
+
+    function levelBucket(gradeStr) {
+      const g = String(gradeStr || "");
+      if (g.includes("ประถม")) return "ประถมศึกษา";
+      if (["ม.1", "ม.2", "ม.3"].some(x => g.includes(x)) || g.includes("มัธยมศึกษาตอนต้น")) return "มัธยมศึกษาตอนต้น";
+      if (["ม.4", "ม.5", "ม.6"].some(x => g.includes(x)) || g.includes("มัธยมศึกษาตอนปลาย")) return "มัธยมศึกษาตอนปลาย";
+      return "ปวช. / สกร.";
+    }
+
+    // หน้า 2: แดชบอร์ด
+    function renderPage2() {
+      renderDashboardChecklist();
+
+      const total = records.length;
+      const prepCnt = records.filter(isPrepCase).length;
+      const doneCnt = records.filter(isDoneCase).length;
+      const progCnt = Math.max(0, total - prepCnt - doneCnt);
+
+      const iqOk = records.filter(r => r.iq === "อยู่ในเกณฑ์").length;
+      const iqLow = records.filter(r => r.iq === "ต่ำกว่าเกณฑ์").length;
+      const iqBad = records.filter(r => r.iq === "บกพร่อง").length;
+
+      const n1 = records.filter(r => (r.needs || []).some(n => n.includes("1."))).length;
+      const n2 = records.filter(r => (r.needs || []).some(n => n.includes("2."))).length;
+      const n3 = records.filter(r => (r.needs || []).some(n => n.includes("3."))).length;
+
+      document.getElementById("d2-total").textContent = total;
+      document.getElementById("d2-prep").textContent = prepCnt;
+      document.getElementById("d2-prog").textContent = progCnt;
+      document.getElementById("d2-done").textContent = doneCnt;
+      document.getElementById("d2-iq-ok").textContent = iqOk;
+      document.getElementById("d2-iq-low").textContent = iqLow;
+      document.getElementById("d2-iq-bad").textContent = iqBad;
+
+      const pct = (v) => total ? Math.round((v / total) * 100) : 0;
+      document.getElementById("d2-n1-txt").textContent = `${n1} คน (${pct(n1)}%)`;
+      document.getElementById("d2-n1-bar").style.width = `${pct(n1)}%`;
+      document.getElementById("d2-n2-txt").textContent = `${n2} คน (${pct(n2)}%)`;
+      document.getElementById("d2-n2-bar").style.width = `${pct(n2)}%`;
+      document.getElementById("d2-n3-txt").textContent = `${n3} คน (${pct(n3)}%)`;
+      document.getElementById("d2-n3-bar").style.width = `${pct(n3)}%`;
+
+      const extraDists = [...new Set(records.map(r => r.district).filter(d => !ALL_DISTRICTS.includes(d)))];
+      const allDists = [...ALL_DISTRICTS, ...extraDists];
+      const distCounts = allDists.map(dist => records.filter(r => r.district === dist).length);
+
+      const ctxDist = document.getElementById("c2-district").getContext("2d");
+      if (chartDistrict) chartDistrict.destroy();
+      chartDistrict = new Chart(ctxDist, {
+        type: "bar",
+        data: {
+          labels: allDists,
+          datasets: [{ label: "จำนวนเด็ก (คน)", data: distCounts, backgroundColor: "#4f46e5", borderRadius: 8 }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+      });
+
+      const ctxS = document.getElementById("c2-status").getContext("2d");
+      if (chartStatus) chartStatus.destroy();
+      chartStatus = new Chart(ctxS, {
+        type: "bar",
+        data: {
+          labels: ["เตรียมปล่อยตัว", "ระหว่างดำเนินการ", "ดำเนินการแล้ว"],
+          datasets: [{ label: "จำนวน (คน)", data: [prepCnt, progCnt, doneCnt], backgroundColor: ["#0284c7", "#d97706", "#059669"], borderRadius: 10 }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+      });
+
+      const ctxD = document.getElementById("c2-detail").getContext("2d");
+      if (chartDetail) chartDetail.destroy();
+      chartDetail = new Chart(ctxD, {
+        type: "bar",
+        data: {
+          labels: ["อยู่ในเกณฑ์", "ต่ำกว่าเกณฑ์", "บกพร่อง", "1.วุฒิบัตรหาร", "2.ติดต่อศึกษา", "3.ทุนการศึกษา"],
+          datasets: [{ label: "จำนวน (คน)", data: [iqOk, iqLow, iqBad, n1, n2, n3], backgroundColor: ["#2563eb", "#f59e0b", "#dc2626", "#4f46e5", "#0d9488", "#7c3aed"], borderRadius: 10 }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+      });
+
+      const periods = [
+        { key: "อยู่ระหว่างศึกษา", label: "อยู่ระหว่างศึกษา", cls: "grp-current" },
+        { key: "จบการศึกษา", label: "จบการศึกษา", cls: "grp-grad" },
+        { key: "ออกระหว่างศึกษา", label: "ออกระหว่างศึกษา", cls: "grp-drop" }
+      ];
+      const levels = ["ประถมศึกษา", "มัธยมศึกษาตอนต้น", "มัธยมศึกษาตอนปลาย", "ปวช. / สกร."];
+
+      let eduRowsHtml = "";
+      periods.forEach(p => {
+        const pItems = records.filter(r => (r.eduWhen || "อยู่ระหว่างศึกษา") === p.key);
+        eduRowsHtml += `<tr class="edu-group-head ${p.cls}"><td>${p.label}</td><td>${pItems.length} คน</td><td>${pct(pItems.length)}%</td></tr>`;
+        levels.forEach(lv => {
+          const cnt = pItems.filter(r => levelBucket(r.eduGrade || r.grade) === lv).length;
+          eduRowsHtml += `<tr><td class="edu-sub-lbl">${lv}</td><td>${cnt} คน</td><td>${pct(cnt)}%</td></tr>`;
+        });
+      });
+      document.getElementById("d2-edu-table").innerHTML = eduRowsHtml;
+
+      const m6Sel = document.getElementById("m6-child");
+      const prevM6 = m6Sel.value;
+      m6Sel.innerHTML = records.map(r => `<option value="${r.id}">${r.name} (${r.district})</option>`).join("");
+      if (records.length > 0) {
+        m6Sel.value = prevM6 && records.some(r => String(r.id) === String(prevM6)) ? prevM6 : String(records[0].id);
+      }
+
+      const months = ["เดือนที่ 1", "เดือนที่ 2", "เดือนที่ 3", "เดือนที่ 4", "เดือนที่ 5", "เดือนที่ 6"];
+      document.getElementById("m6-tbody").innerHTML = records.map(r => {
+        const m = r.m6 || {};
+        return `
+          <tr>
+            <td><strong>${r.name}</strong></td>
+            ${months.map(mo => `<td>${m[mo] ? `<span class="pill p-indigo">${m[mo]}</span>` : '<span class="sub">-</span>'}</td>`).join("")}
+          </tr>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("m6-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const r = records.find(x => x.id === Number(document.getElementById("m6-child").value));
+      if (!r) return;
+      r.m6 = r.m6 || {};
+      r.m6[document.getElementById("m6-month").value] = document.getElementById("m6-status").value.trim();
+      document.getElementById("m6-status").value = "";
+      syncAll();
+      showToast("บันทึกผลติดตาม 6 เดือนเรียบร้อยแล้ว");
+    });
+
+    // หน้า 3: วันที่ก่อนปล่อยตัว / วันที่หลังปล่อยตัว / เตรียมปล่อยตัว / ความก้าวหน้าการศึกษา
+    function updateCountdownBadge() {
+      const badge = document.getElementById("p3-countdown-badge");
+      const target = document.getElementById("p3-after-date").value || document.getElementById("p3-before-date").value;
+      if (!target) {
+        badge.textContent = "กรุณาเลือกวันที่ก่อน/หลังปล่อยตัว";
+        return;
+      }
+      const todayMs = new Date(new Date().toISOString().slice(0, 10)).getTime();
+      const targetMs = new Date(target).getTime();
+      const diffDays = Math.round((targetMs - todayMs) / 86400000);
+      if (diffDays > 0) badge.textContent = `อีก ${diffDays} วัน ถึงวันที่กำหนด (${target})`;
+      else if (diffDays === 0) badge.textContent = `ตรงกับวันนี้ (${target})`;
+      else badge.textContent = `ผ่านไปแล้ว ${Math.abs(diffDays)} วัน (${target})`;
+    }
+
+    document.getElementById("p3-before-date").addEventListener("change", updateCountdownBadge);
+    document.getElementById("p3-after-date").addEventListener("change", updateCountdownBadge);
+
+    document.getElementById("btn-set-today-after").addEventListener("click", () => {
+      document.getElementById("p3-after-date").value = new Date().toISOString().slice(0, 10);
+      updateCountdownBadge();
+      showToast("ตั้งวันที่หลังปล่อยตัวเป็นวันนี้แล้ว");
+    });
+
+    document.getElementById("btn-mark-prep").addEventListener("click", () => {
+      document.getElementById("p3-prep-state").value = "เตรียมปล่อยตัว";
+      showToast("เลือกสถานะ เตรียมปล่อยตัว แล้ว");
+    });
+
+    function fillPage3(id) {
+      const r = records.find(x => x.id === Number(id));
+      if (!r) return;
+      document.getElementById("p3-send-to").value = r.fwdAgency || "สถานพินิจกำแพงเพชร";
+      document.getElementById("p3-court-date").value = r.courtDate || "";
+      document.getElementById("p3-before-date").value = r.beforeDate || "";
+      document.getElementById("p3-after-date").value = r.afterDate || "";
+      document.getElementById("p3-prep-state").value = r.prepState || "เตรียมปล่อยตัว";
+      document.getElementById("p3-before-plan").value = r.beforePlan || "";
+      document.getElementById("p3-before-note").value = r.beforeNote || "";
+      document.getElementById("p3-after-plan").value = r.afterPlan || "";
+      document.getElementById("p3-after-note").value = r.afterNote || "";
+      document.getElementById("p3-edu-when").value = r.eduWhen || "อยู่ระหว่างศึกษา";
+      document.getElementById("p3-edu-grade").value = r.eduGrade || r.grade || "ม.1";
+      document.getElementById("p3-edu-progress").value = r.eduProgress || "อยู่ระหว่างประสานกลับเข้าเรียน";
+      document.getElementById("p3-edu-remark").value = r.eduRemark || "";
+      updateCountdownBadge();
+    }
+
+    document.getElementById("p3-child").addEventListener("change", (e) => fillPage3(e.target.value));
+
+    document.getElementById("p3-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const r = records.find(x => x.id === Number(document.getElementById("p3-child").value));
+      if (!r) return;
+
+      r.fwdAgency = document.getElementById("p3-send-to").value;
+      r.courtDate = document.getElementById("p3-court-date").value;
+      r.beforeDate = document.getElementById("p3-before-date").value;
+      r.afterDate = document.getElementById("p3-after-date").value;
+      r.prepState = document.getElementById("p3-prep-state").value;
+      r.beforePlan = document.getElementById("p3-before-plan").value.trim();
+      r.beforeNote = document.getElementById("p3-before-note").value.trim();
+      r.afterPlan = document.getElementById("p3-after-plan").value.trim();
+      r.afterNote = document.getElementById("p3-after-note").value.trim();
+      r.eduWhen = document.getElementById("p3-edu-when").value;
+      r.eduGrade = document.getElementById("p3-edu-grade").value;
+      r.grade = r.eduGrade;
+      r.eduProgress = document.getElementById("p3-edu-progress").value;
+      r.eduRemark = document.getElementById("p3-edu-remark").value.trim();
+      if (r.prepState === "ดำเนินการแล้ว") r.fwdStatus = "ดำเนินการแล้ว";
+
+      syncAll();
+      showToast("บันทึกข้อมูลหน้า 3 และเชื่อมทุกหน้าเรียบร้อยแล้ว");
+    });
+
+    function quickToggleState(id) {
+      const r = records.find(x => x.id === Number(id));
+      if (!r) return;
+      const order = ["เตรียมปล่อยตัว", "ระหว่างดำเนินการ", "ดำเนินการแล้ว"];
+      const nextIdx = (order.indexOf(r.prepState) + 1) % order.length;
+      r.prepState = order[nextIdx];
+      if (r.prepState === "ดำเนินการแล้ว") r.fwdStatus = "ดำเนินการแล้ว";
+      syncAll();
+      showToast(`อัปเดตสถานะ ${r.name} เป็น "${r.prepState}"`);
+    }
+
+    document.getElementById("p3-search").addEventListener("input", renderPage3);
+
+    function renderPage3() {
+      const sel = document.getElementById("p3-child");
+      const prev = sel.value;
+      sel.innerHTML = records.map(r => `<option value="${r.id}">${r.name} (${r.district})</option>`).join("");
+      if (records.length > 0) {
+        sel.value = prev && records.some(r => String(r.id) === String(prev)) ? prev : String(records[0].id);
+        fillPage3(sel.value);
+      }
+
+      const q = document.getElementById("p3-search").value.trim().toLowerCase();
+      const list = records.filter(r =>
+        !q ||
+        r.name.toLowerCase().includes(q) ||
+        r.district.toLowerCase().includes(q) ||
+        (r.fwdAgency || "").toLowerCase().includes(q) ||
+        (r.prepState || "").toLowerCase().includes(q)
+      );
+
+      document.getElementById("p3-tbody").innerHTML = list.map(r => {
+        const stCls = isDoneCase(r) ? "p-green" : (isPrepCase(r) ? "p-sky" : "p-amber");
+        return `
+          <tr>
+            <td><strong>${r.name}</strong><br><span class="sub">อายุ ${r.age} ปี • ${formatProv(r)} / อ.${r.district}</span></td>
+            <td><span class="pill p-teal">${r.fwdAgency || "-"}</span></td>
+            <td>
+              <div>ก่อนปล่อย: <strong>${r.beforeDate || "-"}</strong></div>
+              <div>หลังปล่อย: <strong>${r.afterDate || "-"}</strong></div>
+              <div class="sub">ศาลนัด: ${r.courtDate || "-"}</div>
+            </td>
+            <td>
+              <div><strong>${r.beforePlan || "-"}</strong></div>
+              <div class="sub">${r.beforeNote || ""}</div>
+            </td>
+            <td>
+              <span class="pill ${stCls}">${r.prepState || "เตรียมปล่อยตัว"}</span><br>
+              <span class="sub">${r.afterPlan || "-"}</span><br>
+              <span class="sub">${r.afterNote || ""}</span>
+            </td>
+            <td>
+              <span class="pill p-indigo">${r.eduWhen || "-"}</span>
+              <span class="pill p-green">ชั้น ${r.eduGrade || r.grade}</span><br>
+              <span class="pill" style="background:#f3e8ff;color:#6b21a8;">${r.eduProgress || "-"}</span><br>
+              <span class="sub">${r.eduRemark || ""}</span>
+            </td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn btn-outline" style="padding:4px 8px;font-size:12px;" onclick="openInPage3(${r.id})">แก้ไข</button>
+              <button type="button" class="btn btn-outline" style="padding:4px 8px;font-size:12px;" onclick="quickToggleState(${r.id})">สลับสถานะ</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // มุมมองดูรายชื่อเด็ก 4 หมวด
+    document.querySelectorAll("#roster-tabs .f-tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll("#roster-tabs .f-tab").forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        activeRosterCat = tab.dataset.cat;
+        renderRoster();
+      });
+    });
+
+    function renderRoster() {
+      const eduList = records.filter(isEduSent);
+      const localList = records.filter(isLocalSent);
+      const doneList = records.filter(isDoneCase);
+
+      document.getElementById("cnt-all").textContent = records.length;
+      document.getElementById("cnt-edu").textContent = eduList.length;
+      document.getElementById("cnt-local").textContent = localList.length;
+      document.getElementById("cnt-done").textContent = doneList.length;
+
+      let showList = records;
+      if (activeRosterCat === "edu") showList = eduList;
+      if (activeRosterCat === "local") showList = localList;
+      if (activeRosterCat === "done") showList = doneList;
+
+      document.getElementById("roster-tbody").innerHTML = showList.length
+        ? showList.map(r => {
+            const stCls = isDoneCase(r) ? "p-green" : (isPrepCase(r) ? "p-sky" : "p-amber");
+            return `
+              <tr>
+                <td><strong>${r.name}</strong></td>
+                <td>${r.age} ปี • ${formatProv(r)} / อ.${r.district}</td>
+                <td>ชั้น ${r.grade} • <span class="sub">${r.outStage || "-"}</span></td>
+                <td><span class="pill p-teal">${r.fwdAgency || "-"}</span><br><span class="sub">${r.fwdStatus || "รอส่งต่อ"}</span></td>
+                <td><span class="pill ${stCls}">${r.prepState || "เตรียมปล่อยตัว"}</span></td>
+                <td style="white-space:nowrap;">
+                  <button type="button" class="btn btn-teal" style="padding:5px 10px;font-size:12px;" onclick="openForwardFor(${r.id})">หน้าส่งต่อ</button>
+                  <button type="button" class="btn btn-indigo" style="padding:5px 10px;font-size:12px;" onclick="openInPage3(${r.id})">เลือกหน้า 3</button>
+                </td>
+              </tr>
+            `;
+          }).join("")
+        : '<tr><td colspan="6" class="sub">ไม่มีรายชื่อในหมวดนี้</td></tr>';
+    }
+
+    // ส่งออก & นำเข้า Excel/CSV
+    document.getElementById("excel-file").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const wb = XLSX.read(ev.target.result, { type: "array" });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+        let added = 0;
+
+        rows.forEach((row, idx) => {
+          const name = String(row["ชื่อ"] || row["ชื่อ-นามสกุล"] || row["name"] || "").trim();
+          if (!name) return;
+          const ageRaw = Number(row["อายุ"] || row["age"] || 14);
+          const age = Number.isFinite(ageRaw) && ageRaw >= 12 && ageRaw <= 17 ? ageRaw : 14;
+          const prov = String(row["จังหวัด"] || "กำแพงเพชร").trim() || "กำแพงเพชร";
+          const dist = String(row["อำเภอ"] || "เมืองกำแพงเพชร").trim() || "เมืองกำแพงเพชร";
+          const grd = String(row["ช่วงชั้นการศึกษา"] || row["ช่วงชั้น"] || row["ชั้น"] || "ม.1").trim() || "ม.1";
+          const outSt = String(row["ออกช่วงชั้นไหน"] || "ไม่ได้ออก / กำลังศึกษา").trim() || "ไม่ได้ออก / กำลังศึกษา";
+          const iq = String(row["ด้านสติปัญญา"] || "อยู่ในเกณฑ์").trim() || "อยู่ในเกณฑ์";
+          const needsRaw = String(row["ความจำเป็นที่ต้องได้รับความช่วยเหลือ"] || row["ความจำเป็น"] || "");
+          const needs = needsRaw ? needsRaw.split(/[|,;]/).map(s => s.trim()).filter(Boolean) : ["2. ช่วยติดต่อสถานศึกษา"];
+
+          records.push({
+            id: Date.now() + idx + Math.floor(Math.random() * 10000),
+            name,
+            age,
+            province: prov === "กำแพงเพชร" ? "กำแพงเพชร" : "อื่นๆ",
+            provinceOther: prov !== "กำแพงเพชร" ? prov : "",
+            district: dist,
+            grade: grd,
+            outStage: outSt,
+            iq,
+            needs,
+            school: String(row["สถานศึกษา"] || "-").trim(),
+            owner: String(row["เจ้าของสำนวน"] || "-").trim(),
+            fwdAgency: String(row["ส่งต่อไปให้ใคร"] || "สถานพินิจกำแพงเพชร").trim(),
+            fwdStatus: String(row["สถานะส่งต่อ"] || "ส่งต่อในพื้นที่แล้ว").trim(),
+            fwdNote: String(row["หมายเหตุส่งต่อ"] || "").trim(),
+            courtDate: String(row["วันที่ศาลนัด/วันครบกำหนด"] || row["วันที่ศาลนัด"] || "").trim(),
+            beforeDate: String(row["วันที่ก่อนปล่อยตัว"] || "").trim(),
+            afterDate: String(row["วันที่หลังปล่อยตัว"] || "").trim(),
+            beforePlan: String(row["ก่อนปล่อยตัว"] || "").trim(),
+            beforeNote: "",
+            afterPlan: String(row["หลังปล่อยตัว"] || "").trim(),
+            afterNote: "",
+            prepState: String(row["สถานะการปล่อยตัว"] || "เตรียมปล่อยตัว").trim() || "เตรียมปล่อยตัว",
+            eduWhen: String(row["เรียนช่วงไหน"] || "อยู่ระหว่างศึกษา").trim(),
+            eduGrade: String(row["อยู่ชั้นอะไร"] || grd).trim(),
+            eduProgress: String(row["ความก้าวหน้าด้านการศึกษา"] || "อยู่ระหว่างประสานกลับเข้าเรียน").trim(),
+            eduRemark: "",
+            m6: {
+              "เดือนที่ 1": String(row["เดือนที่ 1"] || ""),
+              "เดือนที่ 2": String(row["เดือนที่ 2"] || ""),
+              "เดือนที่ 3": String(row["เดือนที่ 3"] || ""),
+              "เดือนที่ 4": String(row["เดือนที่ 4"] || ""),
+              "เดือนที่ 5": String(row["เดือนที่ 5"] || ""),
+              "เดือนที่ 6": String(row["เดือนที่ 6"] || "")
+            }
+          });
+          added++;
+        });
+
+        e.target.value = "";
+        syncAll();
+        showToast(`นำเข้าข้อมูลจากไฟล์เรียบร้อยแล้ว ${added} ราย`);
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    function getPage3Rows() {
+      const headers = [
+        "ชื่อ", "อายุ", "จังหวัด", "อำเภอ", "ส่งต่อไปให้ใคร",
+        "วันที่ก่อนปล่อยตัว", "วันที่หลังปล่อยตัว", "วันที่ศาลนัด/วันครบกำหนด",
+        "สถานะการปล่อยตัว", "ก่อนปล่อยตัว", "บันทึกก่อนปล่อยตัว",
+        "หลังปล่อยตัว", "บันทึกหลังปล่อยตัว",
+        "เรียนช่วงไหน", "อยู่ชั้นอะไร", "ความก้าวหน้าด้านการศึกษา", "รายละเอียดการศึกษา"
+      ];
+      const rows = records.map(r => [
+        r.name, r.age, formatProv(r), r.district, r.fwdAgency,
+        r.beforeDate, r.afterDate, r.courtDate,
+        r.prepState, r.beforePlan, r.beforeNote,
+        r.afterPlan, r.afterNote,
+        r.eduWhen, r.eduGrade || r.grade, r.eduProgress, r.eduRemark
+      ]);
+      return { headers, rows };
+    }
+
+    document.getElementById("btn-export-p3-csv").addEventListener("click", () => {
+      const { headers, rows } = getPage3Rows();
+      const csv = "\uFEFF" + [headers, ...rows].map(row => row.map(v => `"${String(v ?? "").replaceAll('"', '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "page3_release_education.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("ส่งออกไฟล์ CSV หน้า 3 แล้ว");
+    });
+
+    document.getElementById("btn-export-p3-xlsx").addEventListener("click", () => {
+      const { headers, rows } = getPage3Rows();
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "หน้า3_ปล่อยตัวและศึกษา");
+      XLSX.writeFile(wb, "page3_release_education.xlsx");
+      showToast("ส่งออกไฟล์ Excel หน้า 3 แล้ว");
+    });
+
+    document.getElementById("btn-sample").addEventListener("click", () => {
+      records = structuredClone(seedData);
+      syncAll();
+      showToast("โหลดข้อมูลตัวอย่างเรียบร้อยแล้ว");
+    });
+
+    document.getElementById("btn-clear").addEventListener("click", () => {
+      records = [];
+      syncAll();
+      showToast("ล้างข้อมูลทั้งหมดแล้ว");
+    });
+
+    document.getElementById("btn-csv").addEventListener("click", () => {
+      const headers = [
+        "ชื่อ", "อายุ", "จังหวัด", "อำเภอ", "ช่วงชั้นการศึกษา", "ออกช่วงชั้นไหน", "ด้านสติปัญญา",
+        "ความจำเป็นที่ต้องได้รับความช่วยเหลือ", "สถานศึกษา", "เจ้าของสำนวน",
+        "ส่งต่อไปให้ใคร", "สถานะส่งต่อ",
+        "วันที่ก่อนปล่อยตัว", "วันที่หลังปล่อยตัว", "วันที่ศาลนัด/วันครบกำหนด",
+        "สถานะการปล่อยตัว", "ก่อนปล่อยตัว", "หลังปล่อยตัว",
+        "เรียนช่วงไหน", "อยู่ชั้นอะไร", "ความก้าวหน้าด้านการศึกษา",
+        "เดือนที่ 1", "เดือนที่ 2", "เดือนที่ 3", "เดือนที่ 4", "เดือนที่ 5", "เดือนที่ 6"
+      ];
+      const rows = records.map(r => {
+        const m = r.m6 || {};
+        return [
+          r.name, r.age, formatProv(r), r.district, r.grade, r.outStage, r.iq,
+          (r.needs || []).join(" | "), r.school, r.owner,
+          r.fwdAgency, r.fwdStatus,
+          r.beforeDate, r.afterDate, r.courtDate,
+          r.prepState, r.beforePlan, r.afterPlan,
+          r.eduWhen, r.eduGrade, r.eduProgress,
+          m["เดือนที่ 1"] || "", m["เดือนที่ 2"] || "", m["เดือนที่ 3"] || "",
+          m["เดือนที่ 4"] || "", m["เดือนที่ 5"] || "", m["เดือนที่ 6"] || ""
+        ];
+      });
+      const csv = "\uFEFF" + [headers, ...rows].map(row => row.map(v => `"${String(v ?? "").replaceAll('"', '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "youth_tracker_complete.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("ส่งออกไฟล์ CSV ทั้งหมดแล้ว");
+    });
+  </script>
+</body>
+</html>
